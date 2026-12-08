@@ -1,0 +1,8 @@
+meta:
+  environment: python
+  toolchain:
+    name: pip
+    version: '3.12'
+run:
+  command: gunicorn --bind 0.0.0.0:8000 --preload --threads 4 app:app
+  containerPort: 8000

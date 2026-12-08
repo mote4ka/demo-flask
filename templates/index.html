@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>История покупок · Instacart</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark" href="{{ url_for('index') }}">Instacart</a>
+      <span>{{ {'demo': 'Учебные данные', 'sqlite': 'SQLite', 'loginom': 'Loginom'}.get(data_source, data_source) }}</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <h1>История покупок</h1>
+      <p>Частые покупки клиента и идеи для следующей корзины.</p>
+    </section>
+
+    <section class="panel controls" aria-label="Выбор клиента">
+      {% if user_id is not none %}
+        <div>
+          <p class="label">Клиент</p>
+          <p class="customer">№ {{ user_id }}</p>
+        </div>
+        <div class="actions">
+          <form method="post" action="{{ url_for('history') }}">
+            <button type="submit">Показать историю</button>
+          </form>
+          <form method="post" action="{{ url_for('logout') }}">
+            <button type="submit" class="secondary">Сменить клиента</button>
+          </form>
+        </div>
+      {% else %}
+        <form method="post" action="{{ url_for('login') }}" class="login">
+          <div class="field">
+            <label for="user_id">ID клиента</label>
+            <input id="user_id" name="user_id" type="text" inputmode="numeric" maxlength="19" required
+              {% if data_source == 'demo' %}aria-describedby="demo-ids"{% endif %}>
+            {% if data_source == 'demo' %}
+              <p id="demo-ids" class="hint">Попробуйте ID 1 или 2.</p>
+            {% endif %}
+          </div>
+          <button type="submit">Выбрать клиента</button>
+        </form>
+      {% endif %}
+    </section>
+
+    {% if error %}
+      <p class="notice" role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if result is defined %}
+      {% if result.products %}
+        <div class="results">
+          <section class="panel table-panel">
+            <h2>Частые товары</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th scope="col">Товар</th><th scope="col">Отдел</th><th scope="col">Категория</th><th scope="col" class="count">Заказы</th></tr>
+                </thead>
+                <tbody>
+                  {% for product in result.products %}
+                    <tr>
+                      <th scope="row">{{ product.product_name }}</th>
+                      <td>{{ product.department_rus }}</td>
+                      <td>{{ product.aisle }}</td>
+                      <td class="count">{{ product.order_count }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section class="panel suggestion">
+            <p class="label">{{ {'demo': 'Учебный пример', 'gigachat': 'GigaChat', 'deepseek': 'DeepSeek'}.get(provider, provider) }}</p>
+            <h2>Для следующей корзины</h2>
+            {% if result.recommendation_error %}
+              <p class="notice" role="alert">{{ result.recommendation_error }}</p>
+            {% else %}
+              <p class="answer">{{ result.recommendation }}</p>
+            {% endif %}
+            {% if result.prompt_text %}
+              <details>
+                <summary>Показать промпт</summary>
+                <pre>{{ result.prompt_text }}</pre>
+              </details>
+            {% endif %}
+          </section>
+        </div>
+      {% else %}
+        <p class="panel empty" role="status">У клиента пока нет истории покупок.</p>
+      {% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>
