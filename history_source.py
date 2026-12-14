@@ -40,19 +40,20 @@ def _dataset_rows(data):
     return [dict(zip((name.lower() for name in names), row)) for row in rows]
 
 
-def _loginom_rows(method, user_id):
+def _loginom_rows(method, user_id, loginom_url=None):
     base_url = os.getenv("LOGINOM_BASE_URL", "").rstrip("/")
-    if not base_url.startswith(("https://", "http://")):
+    url = loginom_url or f"{base_url}/{method}"
+    if not url.startswith(("https://", "http://")):
         raise HistoryError("Укажите адрес пакета Loginom в LOGINOM_BASE_URL.")
     username = os.getenv("LOGINOM_USERNAME")
     password = os.getenv("LOGINOM_PASSWORD")
     if bool(username) != bool(password):
         raise HistoryError("Для входа в Loginom укажите и логин, и пароль.")
-    if username and not base_url.startswith("https://"):
+    if username and not url.startswith("https://"):
         raise HistoryError("Для Loginom с логином и паролем нужен HTTPS.")
     try:
         response = requests.post(
-            f"{base_url}/{method}",
+            url,
             json={"Variables": {"user_id": user_id}},
             auth=(username, password) if username else None,
             timeout=(5, 25),
@@ -65,10 +66,10 @@ def _loginom_rows(method, user_id):
         raise HistoryError(f"Сервис Loginom {method} недоступен или вернул неожиданный ответ.") from error
 
 
-def _query(method, user_id):
+def _query(method, user_id, loginom_url=None):
     source = history_source()
     if source == "loginom":
-        return _loginom_rows(method, user_id)
+        return _loginom_rows(method, user_id, loginom_url)
     if source not in {"demo", "sqlite"}:
         raise HistoryError("Допустимые источники истории — demo, sqlite и loginom.")
 
@@ -95,9 +96,9 @@ def check_user_id(user_id):
     return value in {"1", "true"}
 
 
-def get_user_history(user_id):
+def get_user_history(user_id, *, loginom_url=None):
     products = []
-    for row in _query("GetUserHistory", user_id)[:10]:
+    for row in _query("GetUserHistory", user_id, loginom_url)[:10]:
         try:
             name = row["product_name"]
             count = row["order_count"]

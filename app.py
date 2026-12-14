@@ -5,6 +5,7 @@ from importlib import import_module
 
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 
+from recommendation import RecommendationError, build_prompt, recommendation_provider
 from history_source import HistoryError, check_user_id, history_source
 
 rules = import_module("business-rules")
@@ -23,7 +24,7 @@ def render_page(status=200, **details):
         "index.html",
         user_id=session.get("user_id"),
         data_source=history_source(),
-        provider=rules.recommendation_provider(),
+        provider=recommendation_provider(),
         **details,
     ), status
 
@@ -37,14 +38,14 @@ def history_result(user_id):
         "prompt_text": None,
         "recommendation": None,
         "recommendation_error": None,
-        "recommendation_provider": rules.recommendation_provider(),
+        "recommendation_provider": recommendation_provider(),
         "history_source": history_source(),
     }
     if products:
         try:
             result["prompt_text"], result["recommendation"] = rules.ask_gigachat(user_id, products_text)
-        except rules.RecommendationError as error:
-            result["prompt_text"] = rules.build_prompt(products_text)
+        except RecommendationError as error:
+            result["prompt_text"] = build_prompt(products_text)
             result["recommendation_error"] = str(error)
     return result
 

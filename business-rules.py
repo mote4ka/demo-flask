@@ -1,12 +1,18 @@
-"""Подготовка истории покупок и рекомендаций для Flask и ноутбука."""
+"""Три операции сервиса рекомендаций для Flask и Jupyter."""
 
 import os
 from pathlib import Path
 
-import requests
+from dotenv import load_dotenv
 
-from history_source import get_user_history as fetch_history
+import history_source
+import recommendation
 
+ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env")
+GIGAKEY = os.getenv("GIGA_KEY") or os.getenv("GIGAKEY")
+LOGINOM_BASE_URL = os.getenv("LOGINOM_BASE_URL", "").rstrip("/")
+LOGINOM_URL = f"{LOGINOM_BASE_URL}/GetUserHistory" if LOGINOM_BASE_URL else None
 SYSTEM_PROMPT = (
     "Вы помощник продуктового магазина. Обращайтесь к клиенту на вы. "
     "Ответьте по-русски в 3–4 предложениях. Используйте точное название "
@@ -18,17 +24,8 @@ SYSTEM_PROMPT = (
 )
 
 
-class RecommendationError(RuntimeError):
-    """Провайдер рекомендаций не смог вернуть осмысленный ответ."""
-
-
-def recommendation_provider():
-    selected = os.getenv("RECOMMENDATION_PROVIDER", "").strip().lower()
-    return selected or ("gigachat" if os.getenv("GIGA_KEY") else "demo")
-
-
-def get_user_history(user_id):
-    return fetch_history(user_id)
+def get_user_history(user_id: int):
+    return history_source.get_user_history(user_id, loginom_url=LOGINOM_URL)
 
 
 def build_products_text(rows):
@@ -39,83 +36,38 @@ def build_products_text(rows):
     )
 
 
-def build_prompt(products_text):
-    return f"Частые покупки клиента:\n{products_text}\n\nЧто можно добавить в корзину?"
+def ask_gigachat(user_id: int, products_text: str):
+    """Вернуть промпт и ответ. Номер клиента остаётся в приложении."""
+    if not products_text:
+        return None, None
+    prompt = recommendation.build_prompt(products_text)
+    provider = recommendation.recommendation_provider()
+    if provider == "demo":
+        first = products_text.splitlines()[0].split(" — отдел:", 1)[0].removeprefix("1. ")
+        return prompt, f"«{first}» стоит первым в списке частых покупок. Проверьте, остался ли этот продукт дома."
+    if provider != "gigachat":
+        raise recommendation.RecommendationError("Выберите провайдера gigachat или demo.")
+    if not GIGAKEY:
+        raise recommendation.RecommendationError("Укажите GIGA_KEY в настройках приложения.")
 
-
-def _gigachat(prompt):
-    from langchain_core.messages import HumanMessage, SystemMessage
-    from langchain_gigachat import GigaChat
-
-    credentials = os.getenv("GIGA_KEY")
-    if not credentials:
-        raise RecommendationError("Укажите GIGA_KEY в настройках приложения.")
     bundle = os.getenv("GIGA_CA_BUNDLE") or "certs/russian_trusted_root_ca_pem.crt"
     try:
-        model = GigaChat(
+        from langchain_core.messages import HumanMessage, SystemMessage
+        from langchain_gigachat import GigaChat
+
+        llm = GigaChat(
+            credentials=GIGAKEY,
             scope=os.getenv("GIGA_SCOPE", "GIGACHAT_API_PERS"),
-            credentials=credentials,
             model=os.getenv("GIGA_MODEL", "GigaChat-2"),
             verify_ssl_certs=True,
-            ca_bundle_file=str(Path(__file__).resolve().parent / bundle),
+            ca_bundle_file=str(ROOT / bundle),
             timeout=30,
             temperature=0.3,
             max_tokens=500,
         )
-        return model.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(prompt)]).content
+        answer = llm.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(prompt)]).content
     except Exception as error:
-        raise RecommendationError("GigaChat не ответил. Проверьте ключ и подключение.") from error
-
-
-def _deepseek(prompt):
-    key = os.getenv("DEEPSEEK_API_KEY")
-    if not key:
-        raise RecommendationError("Укажите DEEPSEEK_API_KEY в настройках приложения.")
-    try:
-        response = requests.post(
-            "https://api.deepseek.com/chat/completions",
-            headers={"Authorization": f"Bearer {key}"},
-            json={
-                "model": os.getenv("DEEPSEEK_MODEL", "deepseek-flash"),
-                "thinking": {"type": "disabled"},
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
-                ],
-                "temperature": 0.3,
-                "max_tokens": 500,
-            },
-            timeout=(5, 35),
-        )
-        if response.status_code == 402:
-            raise RecommendationError("DeepSeek вернул ошибку баланса.")
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
-    except (requests.RequestException, ValueError, TypeError, KeyError, IndexError) as error:
-        raise RecommendationError("DeepSeek не ответил. Проверьте ключ, модель и подключение.") from error
-
-
-def ask_gigachat(user_id, products_text):
-    """Вернуть промпт и ответ выбранного провайдера без отправки user_id модели."""
-    if not products_text:
-        return None, None
-    prompt = build_prompt(products_text)
-    provider = recommendation_provider()
-
-    if provider == "demo":
-        first_product = products_text.splitlines()[0].split(" — отдел:", 1)[0].removeprefix("1. ")
-        answer = (
-            f"«{first_product}» стоит первым в списке частых покупок. "
-            "Проверьте, остался ли этот продукт дома, прежде чем добавлять его в корзину. "
-            "Как новое дополнение можно попробовать сезонные овощи."
-        )
-    elif provider == "gigachat":
-        answer = _gigachat(prompt)
-    elif provider == "deepseek":
-        answer = _deepseek(prompt)
-    else:
-        raise RecommendationError("Выберите провайдера demo, gigachat или deepseek.")
-
+        raise recommendation.RecommendationError("GigaChat не ответил. Проверьте ключ и подключение.") from error
     if not isinstance(answer, str) or not answer.strip():
-        raise RecommendationError("Модель вернула пустой ответ.")
+        raise recommendation.RecommendationError("Модель вернула пустой ответ.")
     return prompt, answer.strip()

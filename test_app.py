@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import patch, Mock
 
-from app import app, rules
+from app import app, rules, RecommendationError
 from history_source import HistoryError, check_user_id, get_user_history
 
 
@@ -23,6 +23,9 @@ class InstacartTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
+        url = patch.object(rules, "LOGINOM_URL", os.environ["LOGINOM_BASE_URL"] + "/GetUserHistory")
+        url.start()
+        self.addCleanup(url.stop)
         self.client = app.test_client()
 
     def login(self, value):
@@ -59,10 +62,27 @@ class InstacartTests(unittest.TestCase):
             self.assertIsNone(response["recommendation"])
             ask.assert_not_called()
 
+    def test_analysis_template(self):
+        self.login("1")
+        html = self.client.post("/history").get_data(as_text=True)
+        self.assertEqual(html.count('<th scope="row">'), 10)
+        for field in ("Original Beef Jerky", "popcorn jerky", "snacks", "снэки", "Заказы"):
+            self.assertIn(field, html)
+
+    def test_gigachat_prompt_and_missing_key(self):
+        self.login("1")
+        os.environ["RECOMMENDATION_PROVIDER"] = "gigachat"
+        with patch.object(rules, "GIGAKEY", None):
+            data = self.client.post("/api/history").get_json()
+        self.assertIn("GIGA_KEY", data["recommendation_error"])
+        self.assertEqual(data["prompt_text"].count("заказов:"), 10)
+        self.assertNotIn("user_id", data["prompt_text"])
+        self.assertIsNone(data["recommendation"])
+
     def test_gigachat_unavailable(self):
         self.login("1")
         os.environ["RECOMMENDATION_PROVIDER"] = "gigachat"
-        with patch.object(rules, "_gigachat", side_effect=rules.RecommendationError("Нет ответа")):
+        with patch.object(rules, "ask_gigachat", side_effect=RecommendationError("Нет ответа")):
             data = self.client.post("/api/history").get_json()
             self.assertEqual(data["recommendation_error"], "Нет ответа")
             self.assertEqual(len(data["products"]), 10)
