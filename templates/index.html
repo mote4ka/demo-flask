@@ -28,7 +28,7 @@
         </div>
         <div class="actions">
           <form method="post" action="{{ url_for('history') }}">
-            <button type="submit">Показать историю</button>
+            <button type="submit">Запустить анализ</button>
           </form>
           <form method="post" action="{{ url_for('logout') }}">
             <button type="submit" class="secondary">Сменить клиента</button>
@@ -38,13 +38,13 @@
         <form method="post" action="{{ url_for('login') }}" class="login">
           <div class="field">
             <label for="user_id">ID клиента</label>
-            <input id="user_id" name="user_id" type="text" inputmode="numeric" maxlength="19" required
+            <input id="user_id" name="user_id" type="text" inputmode="numeric" maxlength="19" placeholder="Например, 1" pattern="[0-9]{1,19}" required
               {% if data_source == 'demo' %}aria-describedby="demo-ids"{% endif %}>
             {% if data_source == 'demo' %}
               <p id="demo-ids" class="hint">Попробуйте ID 1 или 2.</p>
             {% endif %}
           </div>
-          <button type="submit">Выбрать клиента</button>
+          <button type="submit">Авторизоваться</button>
         </form>
       {% endif %}
     </section>

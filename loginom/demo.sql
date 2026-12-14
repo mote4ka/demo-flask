@@ -17,7 +17,7 @@ INSERT INTO products VALUES
     (7, 'Aged White Cheddar Popcorn', 'popcorn jerky', 'snacks', 'снэки'),
     (8, 'Bag of Organic Bananas', 'fresh fruits', 'produce', 'овощи, фрукты, зелень'),
     (9, 'Organic Half & Half', 'cream', 'dairy eggs', 'молочные продукты, яйца'),
-    (10, 'XL Pick-a-Size Paper Towel Rolls', 'paper goods', 'household', 'товары для дома'),
+    (10, 'XL Pick-A-Size Paper Towel Rolls', 'paper goods', 'household', 'товары для дома'),
     (11, '0% Greek Strained Yogurt', 'yogurt', 'dairy eggs', 'молочные продукты, яйца'),
     (12, 'Bartlett Pears', 'fresh fruits', 'produce', 'овощи, фрукты, зелень'),
     (13, 'Creamy Almond Butter', 'spreads', 'pantry', 'специи, соусы, пряности'),

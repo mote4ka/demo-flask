@@ -4,5 +4,5 @@ meta:
     name: pip
     version: '3.12'
 run:
-  command: gunicorn --bind 0.0.0.0:8000 --preload --threads 4 app:app
+  command: gunicorn --bind 0.0.0.0:8000 --preload --threads 4 --timeout 90 app:app
   containerPort: 8000
