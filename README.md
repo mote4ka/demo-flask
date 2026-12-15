@@ -28,14 +28,25 @@ python app.py
 
 Для реальных рекомендаций установите `RECOMMENDATION_PROVIDER=gigachat` и добавьте `GIGA_KEY`. Используется GigaChat-2 с проверкой TLS. Файл в `certs/` содержит открытый корневой сертификат и используется только клиентом GigaChat. Для локальной проверки без ключа в режимах SQLite и demo выводится подписанный учебный пример. При подключении к Loginom по умолчанию вызывается GigaChat, а при отсутствии ключа выводится сообщение об ошибке. После изменения настроек перезапустите приложение или ядро ноутбука.
 
-## Настройка Loginom
+## Опубликованные методы Loginom
 
-1. Откройте [учебный сервер](https://edu.loginom.dev/app/) и загрузите [instacart_ws_maksimov.lgp](loginom/instacart_ws_maksimov.lgp) в свою папку группы. В подключении Instacart выберите через файловый диалог `/datasets/instacart_db.sqlite` и проверьте доступ.
-2. В модуле «Сервисы Instacart» проверьте подмодели при `user_id=1`. Входной порт `Variables` содержит целое число `user_id`, выходной порт `DataSet` возвращает строки. Для сравнения тексты запросов сохранены отдельно в [CheckUserId.sql](loginom/CheckUserId.sql) и [GetUserHistory.sql](loginom/GetUserHistory.sql). Ограничение до десяти строк выполняет `LIMIT 10` после сортировки.
-3. Проверьте у обеих подмоделей модификатор доступа «Опубликованный» и имена `CheckUserId` и `GetUserHistory`. Сохраните пакет. В разделе «Веб-сервисы» выберите «Добавить», укажите пакет и включите генерацию уникального имени. После публикации найдите оба метода в [справке REST](https://edu.loginom.dev/lgi/rest/help).
-4. Скопируйте общий адрес вида `https://edu.loginom.dev/lgi/rest/ИМЯ_ПАКЕТА` в `LOGINOM_BASE_URL`. Приложение добавляет имя метода самостоятельно. Если сервер требует HTTP Basic, задайте логин и пароль через секреты. После изменений пакета обновите публикацию.
+[Пакет instacart_ws_maksimov](loginom/instacart_ws_maksimov.lgp) опубликован на учебном сервере. Его адрес уже указан в [образце настроек](.env.example). Для повторения прогона из ноутбука выберите `HISTORY_SOURCE=loginom` и `RECOMMENDATION_PROVIDER=gigachat`, укажите свой `GIGA_KEY` и перезапустите ядро.
 
-Оба метода принимают `{"Variables":{"user_id":1}}`. Приложение читает `DataSet.Rows`. Первый метод возвращает строку с `user_id` и `user_exists` (0 или 1). Второй возвращает поля `product_name`, `aisle`, `department`, `department_rus` и `order_count`.
+| Метод | Что возвращает в `DataSet.Rows` | Запрос |
+| --- | --- | --- |
+| [CheckUserId](https://edu.loginom.dev/lgi/rest/instacart_ws_maksimov/CheckUserId) | Одну строку с `user_id` и признаком `user_exists` (0 или 1) | [SQL](loginom/CheckUserId.sql) |
+| [GetUserHistory](https://edu.loginom.dev/lgi/rest/instacart_ws_maksimov/GetUserHistory) | До десяти товаров с полями `product_name`, `aisle`, `department`, `department_rus` и `order_count` | [SQL](loginom/GetUserHistory.sql) |
+
+Оба метода принимают POST с номером клиента. Для проверки второго клиента замените 1 на 2.
+
+```bash
+base=https://edu.loginom.dev/lgi/rest/instacart_ws_maksimov
+for method in CheckUserId GetUserHistory; do
+  curl --fail-with-body -H 'Content-Type: application/json' -d '{"Variables":{"user_id":1}}' "$base/$method"
+done
+```
+
+15 декабря 2026 года результаты обоих методов для ID 1, 2, 12, 206209, 206210 и 999999999 совпали с прямыми запросами к полной базе Instacart. Число заказов для каждого товара я дополнительно проверил независимым подсчётом `COUNT(DISTINCT order_id)` по прошлым заказам.
 
 ## Проверка
 
@@ -60,4 +71,4 @@ curl --fail-with-body -b cookies.txt -X POST http://127.0.0.1:5000/api/history
 
 Код опубликован в [mote4ka/demo-flask на GitHub](https://github.com/mote4ka/demo-flask), ветка `master`. Ноутбук и рефлексия лежат в корне. Файлы `.env`, базы данных и локальное окружение исключены из Git.
 
-Для Amvera загрузите файлы проекта с сохранением структуры каталогов. [amvera.yml](amvera.yml) запускает Gunicorn, порт контейнера 8000. В разделе переменных установите `HISTORY_SOURCE=loginom`, `LOGINOM_BASE_URL`, `RECOMMENDATION_PROVIDER=gigachat`, `COOKIE_SECURE=1`. Добавьте в секреты `GIGA_KEY` и постоянный случайный `SECRET_KEY`. После сборки и запуска подключите внешний домен с HTTPS и проверьте оба контрольных ID. Внесите ссылки на репозиторий и приложение в рефлексию. По заданию приложение должно быть доступно 17 декабря 2026 года.
+Для Amvera загрузите файлы проекта с сохранением структуры каталогов. [amvera.yml](amvera.yml) запускает Gunicorn, порт контейнера 8000. В разделе переменных установите `HISTORY_SOURCE=loginom`, `LOGINOM_BASE_URL`, `RECOMMENDATION_PROVIDER=gigachat`, `COOKIE_SECURE=1`. Добавьте в секреты `GIGA_KEY` и постоянный случайный `SECRET_KEY`. После сборки и запуска подключите внешний домен с HTTPS и проверьте оба контрольных ID. По заданию приложение должно быть доступно 17 декабря 2026 года.
